@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Read-only token for every job: none of them writes to the repo, an issue or a release.
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Test (Python ${{ matrix.python-version }})
@@ -33,8 +37,10 @@ jobs:
       - name: Format check (ruff)
         run: ruff format --check src/ tests/
 
+      # --cov makes pytest-cov measure; it then enforces fail_under from pyproject.toml's
+      # [tool.coverage.report], so the floor has one home (repo standard B9).
       - name: Run tests
-        run: pytest -v
+        run: pytest -v --cov=jobsearch_mcp
 
   audit:
     name: Dependency audit

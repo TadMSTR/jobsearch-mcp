@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- **Secret scanning in CI** (`.github/workflows/secret-scan.yml`, repo standard B14;
+  gh-repo-security-baseline-2026-12 part 5). gitleaks 8.30.1, pinned by version and
+  SHA-256, scans every branch, tag and `refs/pull/*/head` with `--log-opts="--all
+  --full-history -m --text"` on push to `main`, on PRs and weekly. `tests/check_gitleaks_gate.py`
+  runs first and requires the scan to go red on planted values before it believes a clean
+  result. `.gitleaks.toml` loads the default rules and exempts one exact test fixture, the
+  Firecrawl mock URL's path in `tests/`, which the generic-api-key rule misreads as a key.
+- **CodeQL** (`codeql.yml`, `python` and `actions`) and **OSSF Scorecard** (`scorecard.yml`)
+  (F3, F4), `.github/CODEOWNERS` (F2), and **Dependabot** for `pip`, `docker` and
+  `github-actions` (F10, F14; `anthropic` held below 1, as pyproject.toml explains).
+- `.gitignore` covers `*.key` and `*.pem` (B6); `ci.yml` and `release.yml` set a read-only
+  top-level token (F6).
+
+### Changed
+- CI measures coverage (`pytest --cov=jobsearch_mcp`, `pytest-cov` added to `dev`) and
+  enforces a floor of 24% from `[tool.coverage.report]` (measured 24.65%, 2026-12-31; B9,
+  F8). Low, and recorded as measured.
+
 ## [2.3.0] - 2026-09-04
 
 Firecrawl v2 readiness. Part 3 of the `firecrawl-upstream-2026-09` migration — the enricher can
