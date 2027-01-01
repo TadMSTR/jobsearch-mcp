@@ -566,6 +566,9 @@ GOOD_CONFIGS: list[tuple[str, str, tuple[str, ...]]] = [
 ]
 
 # Edits to the real workflow, each of which makes CI scan less than the probe proves.
+PROBE_STEP = "- name: Prove the gate fires on a planted secret"
+FETCH_STEP = "- name: Fetch every PR head"
+RUNS_ON = "runs-on: ubuntu-latest"
 BAD_WORKFLOW_EDITS: list[tuple[str, str, str]] = [
     ("--config", "--source .", "--config other.toml --source ."),
     ("--baseline-path", "--source .", "--baseline-path b.json --source ."),
@@ -583,14 +586,49 @@ BAD_WORKFLOW_EDITS: list[tuple[str, str, str]] = [
     ("if: on the scan step", SCAN_STEP, f"{SCAN_STEP}\n        if: false"),
     ("continue-on-error", SCAN_STEP, f"{SCAN_STEP}\n        continue-on-error: true"),
     ("shell:", SCAN_STEP, f"{SCAN_STEP}\n        shell: sh"),
+    # Outside the scan step, where SCAN_STEP_BODY doesn't reach: only the workflow-wide line
+    # checks refuse these.
+    ("if: on the probe step", PROBE_STEP, f"{PROBE_STEP}\n        if: false"),
+    (
+        "continue-on-error on the fetch step",
+        FETCH_STEP,
+        f"{FETCH_STEP}\n        continue-on-error: true",
+    ),
+    (
+        "GITLEAKS_CONFIG_TOML at job level",
+        RUNS_ON,
+        f"{RUNS_ON}\n    env:\n      GITLEAKS_CONFIG_TOML: x",
+    ),
+    (
+        "working-directory at job level",
+        RUNS_ON,
+        f"{RUNS_ON}\n    defaults:\n      run:\n        working-directory: src",
+    ),
+    ("shell: at job level", RUNS_ON, f"{RUNS_ON}\n    defaults:\n      run:\n        shell: sh"),
+]
+
+# Edits that take more than one replacement, applied in order.
+BAD_WORKFLOW_MOVES: list[tuple[str, list[tuple[str, str]]]] = [
+    (
+        "PR heads fetched after the scan",
+        [
+            (f"run: {PR_FETCH}", "run: true"),
+            (
+                "\n          esac",
+                f"\n          esac\n      {FETCH_STEP}, late\n        run: {PR_FETCH}",
+            ),
+        ],
+    ),
 ]
 
 
 def self_test(workflow: str) -> list[str]:
     """Each check run over inputs it must reject. Empty means every one was rejected."""
     problems = []
+    # No listed fixture: with one, every row would be refused by the fixture check, and the
+    # check each row names would go untested (audit F-02 of gh-repo-security-baseline p5).
     for label, text in BAD_CONFIGS:
-        if not check_config(text):
+        if not check_config(text, ()):
             problems.append(f"self-test: check_config accepted a bad config: {label}")
     for label, text in BAD_FIXTURE_CONFIGS:
         if not check_config(text, (_FIXTURE,)):
@@ -598,9 +636,13 @@ def self_test(workflow: str) -> list[str]:
     for label, text, listed in GOOD_CONFIGS:
         if refused := check_config(text, listed):
             problems.append(f"self-test: check_config refused a good config: {label}: {refused[0]}")
-    for label, old, new in BAD_WORKFLOW_EDITS:
-        edited = workflow.replace(old, new, 1)
-        if edited == workflow:
+    edits = [(label, [(old, new)]) for label, old, new in BAD_WORKFLOW_EDITS]
+    for label, steps in edits + BAD_WORKFLOW_MOVES:
+        edited, stale = workflow, False
+        for old, new in steps:
+            before, edited = edited, edited.replace(old, new, 1)
+            stale = stale or edited == before
+        if stale:
             problems.append(f"self-test: edit {label!r} no longer applies to {WORKFLOW.name}")
         elif not workflow_scan(edited):
             problems.append(f"self-test: workflow_scan accepted a bad workflow: {label}")
@@ -869,8 +911,9 @@ def main() -> int:
     if problems:
         return 1
     bad = len(BAD_CONFIGS) + len(BAD_FIXTURE_CONFIGS)
+    edits = len(BAD_WORKFLOW_EDITS) + len(BAD_WORKFLOW_MOVES)
     print(
-        f"ok    self-test: {bad} bad configs and {len(BAD_WORKFLOW_EDITS)} bad workflow "
+        f"ok    self-test: {bad} bad configs and {edits} bad workflow "
         f"edits all rejected; {len(GOOD_CONFIGS)} good configs accepted"
     )
     print(

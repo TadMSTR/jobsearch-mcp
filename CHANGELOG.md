@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   runs first and requires the scan to go red on planted values before it believes a clean
   result. `.gitleaks.toml` loads the default rules and exempts one exact test fixture, the
   Firecrawl mock URL's path in `tests/`, which the generic-api-key rule misreads as a key.
+- The gate probe's self-test runs its bad-config rows with no listed fixture, so each row is
+  refused by the check it names, and gains bad-workflow rows outside the scan step (`if:`,
+  `continue-on-error:`, job-level `env:` and `defaults:`) and one that fetches PR heads
+  after the scan, so each workflow-wide check has a row that only it refuses (audit F-02, F-03).
 - **CodeQL** (`codeql.yml`, `python` and `actions`) and **OSSF Scorecard** (`scorecard.yml`)
   (F3, F4), `.github/CODEOWNERS` (F2), and **Dependabot** for `pip`, `docker` and
   `github-actions` (F10, F14; `anthropic` held below 1, as pyproject.toml explains).
