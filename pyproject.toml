@@ -45,7 +45,7 @@ dev = [
     "pytest-asyncio>=0.23",
     "pytest-cov>=6.0",
     "respx>=0.21,<1.0",
-    "ruff==0.16.0",
+    "ruff==0.17.8",
 ]
 
 [project.scripts]
