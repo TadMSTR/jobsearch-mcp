@@ -1,0 +1,22 @@
+title = "jobsearch-mcp gitleaks config"
+
+# LOAD-BEARING. A .gitleaks.toml with no [[rules]] and no [extend] is a complete config
+# with zero rules: every scan that reads it reports "no leaks found". This key keeps
+# gitleaks' default rules, which is all this repo uses.
+[extend]
+useDefault = true
+
+# One test fixture, and only under tests/. tests/test_enricher.py mocks the Firecrawl
+# service's v1 scrape URL, whose host is firecrawl-api on port 3002, and the default
+# generic-api-key rule reads the host's `api` plus the colon as a key name and the port and
+# path after it as its value (gitleaks 8.30.1, full
+# history, 2026-12-31: 12 findings, all this one value, in tests/test_enricher.py). It is
+# a URL path, not a credential. Exempt by its exact value, with condition AND, so the same
+# value anywhere outside tests/ is still reported. tests/check_gitleaks_gate.py lists it in
+# LISTED_FIXTURES and plants it at the root and under tests2/, where it must be found.
+[[allowlists]]
+description = "Firecrawl mock URL path in tests/ (generic-api-key false positive)"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^tests/''']
+regexes = ['''^3002/v1/scrape$''']

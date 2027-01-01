@@ -43,6 +43,7 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+    "pytest-cov>=6.0",
     "respx>=0.21,<1.0",
     "ruff==0.16.0",
 ]
@@ -62,6 +63,20 @@ packages = ["src/jobsearch_mcp"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+
+[tool.coverage.run]
+source = ["jobsearch_mcp"]
+
+[tool.coverage.report]
+show_missing = true
+precision = 2
+# Coverage floor (repo standard B9/F8). Measured 24.65% on 2026-12-31 (`pytest
+# --cov=jobsearch_mcp`, the CI test step): 263 of 1067 statements, the same on each of
+# CI's Python 3.11, 3.12 and 3.13. Low, and
+# recorded as measured rather than raised in a CI change: the server, store, vector and
+# watcher modules have no unit tests. The floor stops it falling further. Raise it when
+# tests land; never lower it to make a commit go green.
+fail_under = 24
 
 [tool.ruff]
 line-length = 100
